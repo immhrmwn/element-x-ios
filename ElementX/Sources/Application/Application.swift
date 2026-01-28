@@ -16,6 +16,10 @@ struct Application: App {
     private var appCoordinator: AppCoordinatorProtocol!
 
     init() {
+        // FORCE bahasa Indonesia
+        UserDefaults.standard.set(["id-ID"], forKey: "AppleLanguages")
+        UserDefaults.standard.synchronize()
+
         if ProcessInfo.isRunningUITests {
             appCoordinator = UITestsAppCoordinator(appDelegate: appDelegate)
         } else if ProcessInfo.isRunningUnitTests {

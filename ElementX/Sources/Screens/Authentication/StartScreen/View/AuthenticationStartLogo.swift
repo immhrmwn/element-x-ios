@@ -24,14 +24,16 @@ struct AuthenticationStartLogo: View {
     
     var body: some View {
         if hideBrandChrome {
-            Image(asset: Asset.Images.appLogo)
+            Image(asset: Asset.Images.appLogos)
         } else {
             brandLogo
         }
     }
     
     private var brandLogo: some View {
-        Image(asset: Asset.Images.appLogo)
+        Image(asset: Asset.Images.appLogos)
+            .resizable()
+            .frame(width: 100, height: 100)
             .background {
                 Circle()
                     .inset(by: 1)

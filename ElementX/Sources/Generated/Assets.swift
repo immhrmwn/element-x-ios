@@ -30,6 +30,7 @@ internal enum Asset {
   }
   internal enum Images {
     internal static let appLogo = ImageAsset(name: "images/app-logo")
+    internal static let appLogos = ImageAsset(name: "images/app-logos")
     internal static let backgroundBottom = ImageAsset(name: "images/background-bottom")
     internal static let closeRte = ImageAsset(name: "images/close-rte")
     internal static let composerAttachment = ImageAsset(name: "images/composer-attachment")
