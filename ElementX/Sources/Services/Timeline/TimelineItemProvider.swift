@@ -28,8 +28,13 @@ class TimelineItemProvider: TimelineItemProviderProtocol {
         }
     }
 
+    var visibleItemProxies: [TimelineItemProxy] {
+        itemProxies.filter { !$0.isExpired }
+    }
+
     var updatePublisher: AnyPublisher<([TimelineItemProxy], TimelinePaginationState), Never> {
         itemProxiesSubject
+            .map { $0.filter { !$0.isExpired } }
             .combineLatest(paginationStateSubject)
             .eraseToAnyPublisher()
     }
@@ -186,6 +191,31 @@ private extension TimelineItemProxy {
         case .virtual, .unknown:
             false
         }
+    }
+}
+
+// MARK: - Disappearing message support
+
+private extension TimelineItemProxy {
+    /// Expiry timestamp dalam milliseconds
+    var expiryTimestamp: TimeInterval? {
+        switch self {
+        case .event(let eventProxy):
+            // ambil content dictionary
+            if let dict = eventProxy.item.content as? [String: Any] {
+                return dict["expiry_ts"] as? TimeInterval
+            }
+            return nil
+        default:
+            return nil
+        }
+    }
+
+    /// Apakah pesan sudah expired
+    var isExpired: Bool {
+        guard let ts = expiryTimestamp else { return false }
+        let now = Date().timeIntervalSince1970 * 1000
+        return now > ts
     }
 }
 
