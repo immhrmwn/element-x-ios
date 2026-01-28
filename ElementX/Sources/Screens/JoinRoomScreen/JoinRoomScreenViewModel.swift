@@ -22,6 +22,7 @@ class JoinRoomScreenViewModel: JoinRoomScreenViewModelType, JoinRoomScreenViewMo
     private var room: RoomProxyType?
     private var isLoadingPreview = true
     private var membershipStateChangeCancellable: AnyCancellable?
+    private var hasAutoJoined = false
     
     private let actionsSubject: PassthroughSubject<JoinRoomScreenViewModelAction, Never> = .init()
     var actionsPublisher: AnyPublisher<JoinRoomScreenViewModelAction, Never> {
@@ -94,6 +95,18 @@ class JoinRoomScreenViewModel: JoinRoomScreenViewModelType, JoinRoomScreenViewMo
     
     // MARK: - Private
     
+    private func autoJoinIfInvited() {
+        guard !hasAutoJoined else { return }
+        guard case .invited = state.mode else { return }
+
+        hasAutoJoined = true
+
+        MXLog.info("Auto joining invited room \(state.roomID)")
+        Task {
+            await joinRoom()
+        }
+    }
+
     private func loadRoomDetails() async {
         showLoadingIndicator()
         
@@ -229,6 +242,7 @@ class JoinRoomScreenViewModel: JoinRoomScreenViewModelType, JoinRoomScreenViewMo
             switch spaceServiceRoom.state {
             case .invited:
                 state.mode = .invited(isDM: spaceServiceRoom.isDirect == true && spaceServiceRoom.joinedMembersCount == 1)
+                autoJoinIfInvited()
             case .knocked:
                 state.mode = .knocked
             case .banned:
@@ -251,6 +265,7 @@ class JoinRoomScreenViewModel: JoinRoomScreenViewModelType, JoinRoomScreenViewMo
             switch roomPreview.info.membership {
             case .invited:
                 state.mode = .invited(isDM: state.roomDetails?.isDirect == true && state.roomDetails?.memberCount == 1)
+                autoJoinIfInvited()
             case .knocked:
                 state.mode = .knocked
             case .banned:
@@ -272,6 +287,7 @@ class JoinRoomScreenViewModel: JoinRoomScreenViewModelType, JoinRoomScreenViewMo
             switch room {
             case .invited:
                 state.mode = .invited(isDM: state.roomDetails?.isDirect == true && state.roomDetails?.memberCount == 1)
+                autoJoinIfInvited()
             case .knocked:
                 state.mode = .knocked
             case .banned:

@@ -14,6 +14,9 @@ import SwiftUI
 typealias HomeScreenViewModelType = StateStoreViewModel<HomeScreenViewState, HomeScreenViewAction>
 
 class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol {
+    /// 👇 TAMBAHKAN INI
+    private var autoJoiningRoomIDs = Set<String>()
+
     private let userSession: UserSessionProtocol
     private let spaceFilterSubject: CurrentValueSubject<SpaceServiceFilter?, Never>
     private let analyticsService: AnalyticsService
@@ -246,11 +249,13 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
                 await markRoomAsFavourite(roomIdentifier, isFavourite: isFavourite)
             }
         case .acceptInvite(let roomIdentifier):
-            Task {
-                await acceptInvite(roomID: roomIdentifier)
-            }
+            // Task {
+            //     await acceptInvite(roomID: roomIdentifier)
+            // }
+            break
         case .declineInvite(let roomIdentifier):
-            Task { await showDeclineInviteConfirmationAlert(roomID: roomIdentifier) }
+            // Task { await showDeclineInviteConfirmationAlert(roomID: roomIdentifier) }
+            break
         }
     }
     
@@ -287,26 +292,36 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
     }
     
     private func setupRoomListSubscriptions() {
-        guard let roomSummaryProvider else {
-            MXLog.error("Room summary provider unavailable")
-            return
-        }
-        
+        guard let roomSummaryProvider else { return }
+
         analyticsService.signpost.beginFirstRooms()
-                
+
+        // UI MODE
         roomSummaryProvider.statePublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] state in
-                guard let self else { return }
-                
-                updateRoomListMode(with: state)
+                self?.updateRoomListMode(with: state)
             }
             .store(in: &cancellables)
-        
+
+        // ROOM DATA + AUTO JOIN
         roomSummaryProvider.roomListPublisher
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.updateRooms()
+            .sink { [weak self] summaries in
+                guard let self else { return }
+
+                for summary in summaries {
+                    guard summary.joinRequestType?.isInvite == true else { continue }
+                    guard !self.autoJoiningRoomIDs.contains(summary.id) else { continue }
+
+                    self.autoJoiningRoomIDs.insert(summary.id)
+
+                    Task {
+                        await self.acceptInvite(roomID: summary.id, silent: true)
+                    }
+                }
+
+                self.updateRooms()
             }
             .store(in: &cancellables)
     }
@@ -345,22 +360,22 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
     }
         
     private func updateRooms() {
-        guard let roomSummaryProvider else {
-            MXLog.error("Room summary provider unavailable")
-            return
-        }
-        
-        var rooms = [HomeScreenRoom]()
-        let seenInvites = appSettings.seenInvites
-        
-        for summary in roomSummaryProvider.roomListPublisher.value {
-            let room = HomeScreenRoom(summary: summary,
-                                      hideUnreadMessagesBadge: appSettings.hideUnreadMessagesBadge,
-                                      seenInvites: seenInvites)
-            rooms.append(room)
-        }
-        
-        state.rooms = rooms
+        guard let roomSummaryProvider else { return }
+
+        let summaries = roomSummaryProvider.roomListPublisher.value
+
+        state.rooms = summaries
+            // .filter { $0.joinRequestType == nil } // ❌ invited tidak masuk UI
+            .filter { summary in
+                summary.room.membership() == .joined || summary.joinRequestType == nil
+                // summary.room.membership() == .joined || summary.room.membership() == .invited //kalo ini button
+                // summary.joinRequestType == nil || autoJoiningRoomIDs.contains(summary.id)
+            }
+            .map {
+                HomeScreenRoom(summary: $0,
+                               hideUnreadMessagesBadge: appSettings.hideUnreadMessagesBadge,
+                               seenInvites: appSettings.seenInvites)
+            }
     }
     
     private func markRoomAsFavourite(_ roomID: String, isFavourite: Bool) async {
@@ -448,53 +463,45 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
     
     // MARK: Invites
     
-    private func acceptInvite(roomID: String) async {
+    private func acceptInvite(roomID: String, silent: Bool) async {
         defer {
             userIndicatorController.retractIndicatorWithId(roomID)
         }
-        
-        userIndicatorController.submitIndicator(UserIndicator(id: roomID, type: .modal, title: L10n.commonLoading, persistent: true))
-        
+
+        if !silent {
+            userIndicatorController.submitIndicator(UserIndicator(id: roomID, type: .modal, title: L10n.commonLoading, persistent: true))
+        }
+
         guard case let .invited(roomProxy) = await userSession.clientProxy.roomForIdentifier(roomID) else {
-            displayError()
             return
         }
-        
+
         switch await userSession.clientProxy.joinRoom(roomID, via: []) {
         case .success:
-            await finishAcceptInvite(roomProxy: roomProxy)
-        case .failure(let error):
-            switch error {
-            case .invalidInvite:
-                displayError(title: L10n.dialogTitleError, message: L10n.errorInvalidInvite)
-            default:
-                displayError()
-            }
+            await finishAcceptInvite(roomProxy: roomProxy, silent: silent)
+        case .failure:
+            displayError()
         }
     }
     
-    private func finishAcceptInvite(roomProxy: InvitedRoomProxyProtocol) async {
-        if roomProxy.info.isSpace {
-            let spaceService = userSession.clientProxy.spaceService
-            
-            switch await spaceService.spaceRoomList(spaceID: roomProxy.id) {
-            case .success(let spaceRoomListProxy):
-                actionsSubject.send(.presentSpace(spaceRoomListProxy))
-            case .failure(let error):
-                MXLog.error("Failed to get the space room list after accepting invite: \(error)")
-                displayError()
-                return
+    private func finishAcceptInvite(roomProxy: InvitedRoomProxyProtocol, silent: Bool) async {
+        if !silent {
+            if roomProxy.info.isSpace {
+                if case let .success(space) = await userSession.clientProxy.spaceService.spaceRoomList(spaceID: roomProxy.id) {
+                    actionsSubject.send(.presentSpace(space))
+                }
+            } else {
+                actionsSubject.send(.presentRoom(roomIdentifier: roomProxy.id))
             }
-        } else {
-            actionsSubject.send(.presentRoom(roomIdentifier: roomProxy.id))
         }
-        
+
         analyticsService.trackJoinedRoom(isDM: roomProxy.info.isDirect,
                                          isSpace: roomProxy.info.isSpace,
                                          activeMemberCount: UInt(roomProxy.info.activeMembersCount))
+
         appSettings.seenInvites.remove(roomProxy.id)
     }
-    
+
     private func showDeclineInviteConfirmationAlert(roomID: String) async {
         guard let room = state.rooms.first(where: { $0.id == roomID }) else {
             displayError()
