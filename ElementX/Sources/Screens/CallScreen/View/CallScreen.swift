@@ -95,10 +95,9 @@ private struct CallView: UIViewRepresentable {
             
             super.init()
             
-            DispatchQueue.main.async { // Avoid `Publishing changes from within view update` warnings
-                viewModelContext.javaScriptEvaluator = self.evaluateJavaScript
-                viewModelContext.requestPictureInPictureHandler = self.requestPictureInPicture
-            }
+            // Set evaluators synchronously to ensure they are available when webview loads
+            viewModelContext.javaScriptEvaluator = self.evaluateJavaScript
+            viewModelContext.requestPictureInPictureHandler = self.requestPictureInPicture
             
             let configuration = WKWebViewConfiguration()
             if #available(iOS 10.0, *) {
@@ -120,6 +119,14 @@ private struct CallView: UIViewRepresentable {
                 let userScript = WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
                 configuration.userContentController.addUserScript(userScript)
             }
+            
+            // Inject initial media state into localStorage at document start
+            let initialStateScript = """
+            localStorage.setItem('audioEnabled', 'true');
+            localStorage.setItem('videoEnabled', 'true');
+            """
+            let initialStateUserScript = WKUserScript(source: initialStateScript, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+            configuration.userContentController.addUserScript(initialStateUserScript)
             
             webView = WKWebView(frame: .zero, configuration: configuration)
             webView.uiDelegate = self
@@ -197,6 +204,9 @@ private struct CallView: UIViewRepresentable {
                 viewModelContext?.send(viewAction: .outputDeviceSelected(deviceID: deviceID))
             case .onBackButtonPressed:
                 viewModelContext?.send(viewAction: .navigateBack)
+            case .toWidgetHandler:
+                // Handled in JavaScript, no action needed
+                break
             }
         }
         

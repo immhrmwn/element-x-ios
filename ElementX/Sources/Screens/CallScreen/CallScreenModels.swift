@@ -54,6 +54,8 @@ enum CallScreenError: Error {
 enum CallScreenJavaScriptMessageName: String, CaseIterable {
     /// Widget actions's handler.
     case widgetAction
+    /// Handler for messages sent to the widget.
+    case toWidgetHandler
     /// Used to show the native AVRoutePickerView.
     case showNativeOutputDevicePicker
     /// Used to determine if the webview has selected the earpiece or not.
@@ -74,6 +76,31 @@ enum CallScreenJavaScriptMessageName: String, CaseIterable {
                         window.webkit.messageHandlers.\(rawValue).postMessage(JSON.stringify(message.data));
                     } else {
                         console.log("-- skipped event handling by the client because it is send from the client itself.");
+                    }
+                },
+                false,
+            );
+            """
+        case .toWidgetHandler:
+            """
+            window.addEventListener(
+                "message",
+                (event) => {
+                    console.log("📥 Received message in toWidgetHandler:", event.data);
+                    if (event.data.direction === "toWidget" && event.data.action === "io.element.device_mute") {
+                        console.log("🎤 Setting media state:", event.data.data);
+                        if (event.data.data.audio_enabled !== undefined && window.controls && window.controls.setAudioEnabled) {
+                            window.controls.setAudioEnabled(event.data.data.audio_enabled);
+                            console.log("✅ Set audio enabled:", event.data.data.audio_enabled);
+                        } else {
+                            console.log("❌ window.controls.setAudioEnabled not available");
+                        }
+                        if (event.data.data.video_enabled !== undefined && window.controls && window.controls.setVideoEnabled) {
+                            window.controls.setVideoEnabled(event.data.data.video_enabled);
+                            console.log("✅ Set video enabled:", event.data.data.video_enabled);
+                        } else {
+                            console.log("❌ window.controls.setVideoEnabled not available");
+                        }
                     }
                 },
                 false,

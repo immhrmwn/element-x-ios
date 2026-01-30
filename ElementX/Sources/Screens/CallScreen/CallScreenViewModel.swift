@@ -65,6 +65,8 @@ class CallScreenViewModel: CallScreenViewModelType, CallScreenViewModelProtocol 
                                                          isGenericCallLink: isGenericCallLink,
                                                          certificateValidator: appHooks.certificateValidatorHook))
         
+        prepareAudioSessionForCall()
+        
         elementCallService.actions
             .receive(on: DispatchQueue.main)
             .sink { [weak self] action in
@@ -126,7 +128,8 @@ class CallScreenViewModel: CallScreenViewModelType, CallScreenViewModelProtocol 
         switch viewAction {
         case .urlChanged(let url):
             guard let url else { return }
-            MXLog.info("URL changed to: \(url)")
+            MXLog.error("🔗 URL changed to: \(url), sending media state to widget")
+            Task { await sendMediaStateToWidget() }
         case .pictureInPictureIsAvailable(let controller):
             actionsSubject.send(.pictureInPictureIsAvailable(controller))
         case .navigateBack:
@@ -161,20 +164,31 @@ class CallScreenViewModel: CallScreenViewModelType, CallScreenViewModelProtocol 
     // MARK: - Private
 
     private func handleWidgetAction(message: String) async {
+        MXLog.error("📥 Received widget action: \(message)")
         if timeoutTask != nil,
-           let decodedMessage = try? DecodedWidgetMessage.decode(message: message),
-           decodedMessage.hasLoaded {
-            // This means that the call room was joined succesfully, we can stop the timeout task
+        let decodedMessage = try? DecodedWidgetMessage.decode(message: message),
+        decodedMessage.hasLoaded {
+
             timeoutTask = nil
+            MXLog.error("🎥 Widget loaded, sending media state")
+
+            // 🔥 INI WAJIB
             await sendMediaStateToWidget()
         }
+
         await widgetDriver.handleMessage(message)
     }
     
     private func setupCall() {
         switch configuration.kind {
         case .genericCallLink(let url):
-            state.url = url
+            // Append initial media state to URL for embedded Element Call
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            var queryItems = components?.queryItems ?? []
+            queryItems.append(URLQueryItem(name: "audioEnabled", value: "true"))
+            queryItems.append(URLQueryItem(name: "videoEnabled", value: "true"))
+            components?.queryItems = queryItems
+            state.url = components?.url ?? url
             Task { await requestMediaPermissionsIfNeeded() }
             // We need widget messaging to work before enabling CallKit, otherwise mute, hangup etc do nothing.
             
@@ -219,9 +233,13 @@ class CallScreenViewModel: CallScreenViewModelType, CallScreenViewModelProtocol 
                     return
                 }
                 
-                await elementCallService.setupCallSession(roomID: roomProxy.id,
-                                                          roomDisplayName: roomProxy.infoPublisher.value.displayName ?? roomProxy.id)
                 await self.requestMediaPermissionsIfNeeded()
+                self.configureCallAudioSessionIfNeeded()
+
+                await elementCallService.setupCallSession(
+                    roomID: roomProxy.id,
+                    roomDisplayName: roomProxy.infoPublisher.value.displayName ?? roomProxy.id
+                )
             }
             
             timeoutTask = Task { [weak self] in
@@ -268,6 +286,30 @@ class CallScreenViewModel: CallScreenViewModelType, CallScreenViewModelProtocol 
     }
 
     private func sendMediaStateToWidget() async {
+        MXLog.error("📤 Sending media state to widget: audio=\(currentMediaState.audioEnabled), video=\(currentMediaState.videoEnabled)")
+        
+        // Try direct JS evaluation instead of postMessage
+        let js = """
+        var result = { audioSet: false, videoSet: false };
+        if (window.controls && typeof window.controls.setAudioEnabled === 'function') {
+            window.controls.setAudioEnabled(\(currentMediaState.audioEnabled));
+            result.audioSet = true;
+        }
+        if (window.controls && typeof window.controls.setVideoEnabled === 'function') {
+            window.controls.setVideoEnabled(\(currentMediaState.videoEnabled));
+            result.videoSet = true;
+        }
+        JSON.stringify(result);
+        """
+        
+        do {
+            let result = try await state.bindings.javaScriptEvaluator?(js)
+            MXLog.error("📨 Direct JS evaluation result: \(String(describing: result))")
+        } catch {
+            MXLog.error("❌ Direct JS evaluation error: \(error)")
+        }
+        
+        // Also send postMessage for compatibility
         let message = ElementCallWidgetMessage(direction: .toWidget,
                                                action: .mediaState,
                                                data: .init(audioEnabled: currentMediaState.audioEnabled,
@@ -279,17 +321,18 @@ class CallScreenViewModel: CallScreenViewModelType, CallScreenViewModelProtocol 
     private func requestMediaPermissionsIfNeeded() async {
         let micAllowed = await requestMicrophonePermissionIfNeeded()
         let cameraAllowed = await requestCameraPermissionIfNeeded()
-        
-        if !micAllowed {
-            state.bindings.alertInfo = .init(id: UUID(),
-                                             title: L10n.dialogPermissionMicrophone)
-        } else if !cameraAllowed {
-            state.bindings.alertInfo = .init(id: UUID(),
-                                             title: L10n.dialogPermissionCamera)
-        } else {
-            configureCallAudioSessionIfNeeded()
-            await sendMediaStateToWidget()
+
+        guard micAllowed, cameraAllowed else {
+            state.bindings.alertInfo = .init(
+                id: UUID(),
+                title: micAllowed ? L10n.dialogPermissionCamera : L10n.dialogPermissionMicrophone
+            )
+            return
         }
+
+        configureCallAudioSessionIfNeeded()
+
+        // ⚠️ JANGAN kirim media state sebelum widget siap
     }
 
     private func configureCallAudioSessionIfNeeded() {
@@ -302,8 +345,9 @@ class CallScreenViewModel: CallScreenViewModelType, CallScreenViewModelProtocol 
                                          mode: .voiceChat,
                                          options: [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker])
             try audioSession.setActive(true, options: [])
+            MXLog.error("✅ AudioSession activated for call")
         } catch {
-            MXLog.error("Failed configuring call audio session: \(error)")
+            MXLog.error("❌ Failed configuring call audio session: \(error)")
         }
     }
     
@@ -366,13 +410,37 @@ class CallScreenViewModel: CallScreenViewModelType, CallScreenViewModelProtocol 
         await postJSONToWidget(json)
     }
     
+    private func prepareAudioSessionForCall() {
+        MXLog.error("🔧 Preparing audio session for call")
+        let session = AVAudioSession.sharedInstance()
+
+        do {
+            try session.setCategory(
+                .playAndRecord,
+                mode: .voiceChat,
+                options: [
+                    .allowBluetooth,
+                    .allowBluetoothA2DP,
+                    .defaultToSpeaker
+                ]
+            )
+
+            try session.setPreferredSampleRate(48_000)
+            try session.setPreferredIOBufferDuration(0.005)
+
+            MXLog.error("✅ AudioSession prepared for call (category, sample rate, buffer set)")
+        } catch {
+            MXLog.error("❌ AudioSession setup error: \(error)")
+        }
+    }
+
     private func postJSONToWidget(_ json: String) async {
         do {
             let message = "postMessage(\(json), '*')"
             let result = try await state.bindings.javaScriptEvaluator?(message)
-            MXLog.debug("Evaluated javascript: \(json) with result: \(String(describing: result))")
+            MXLog.error("📨 Evaluated javascript postMessage with result: \(String(describing: result))")
         } catch {
-            MXLog.error("Received javascript evaluation error: \(error)")
+            MXLog.error("❌ Received javascript evaluation error: \(error)")
         }
     }
     
