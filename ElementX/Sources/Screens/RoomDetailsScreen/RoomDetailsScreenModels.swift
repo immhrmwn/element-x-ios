@@ -75,7 +75,8 @@ struct RoomDetailsScreenViewState: BindableState {
     }
     
     var canSeeSecurityAndPrivacy: Bool {
-        dmRecipientInfo == nil && canEditSecurityAndPrivacy
+        // dmRecipientInfo == nil && canEditSecurityAndPrivacy
+        true
     }
     
     var canEditBaseInfo: Bool {

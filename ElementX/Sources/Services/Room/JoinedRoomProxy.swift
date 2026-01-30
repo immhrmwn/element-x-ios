@@ -488,6 +488,32 @@ class JoinedRoomProxy: JoinedRoomProxyProtocol {
         }
     }
     
+    func updateRoomRetentionPolicy(_ policy: RoomRetentionPolicy?) async -> Result<Void, RoomProxyError> {
+        // let content = RoomRetentionEventContent(minLifetimeMilliseconds: nil,
+        //                                          maxLifetimeMilliseconds: policy?.maxLifetimeMilliseconds)
+        
+        // do {
+        //     let jsonString = try content.toJsonString() ?? "{}"
+        //     try await room.sendRaw(eventType: RoomRetentionEventContent.eventType, content: jsonString)
+        //     appSettings.setRoomRetentionPolicy(policy, for: id)
+        //     return .success(())
+        // } catch {
+        //     MXLog.error("Failed updating room retention policy with error: \(error)")
+        //     return .failure(.sdkError(error))
+        // }
+        // Client-side only for now
+        appSettings.setRoomRetentionPolicy(policy, for: id)
+        // if policy == nil {
+        //     appSettings.setRoomRetentionStartTimestamp(nil, for: id)
+        // } else if appSettings.roomRetentionStartTimestamp(for: id) == nil {
+        //     appSettings.setRoomRetentionStartTimestamp(Date().timeIntervalSince1970, for: id)
+        // }
+        if policy != nil, appSettings.roomRetentionStartTimestamp(for: id) == nil {
+            appSettings.setRoomRetentionStartTimestamp(Date().timeIntervalSince1970, for: id)
+        }
+        return .success(())
+    }
+    
     func isVisibleInRoomDirectory() async -> Result<Bool, RoomProxyError> {
         do {
             return try await .success(room.getRoomVisibility() == .public)

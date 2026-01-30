@@ -36,6 +36,7 @@ struct RoomScreen: View {
             .topBanner(pinnedItemsBanner, isVisible: context.viewState.shouldShowPinnedEventsBanner && !isVoiceOverEnabled)
             // This can overlay on top of the pinnedItemsBanner
             .topBanner(knockRequestsBanner, isVisible: context.viewState.shouldSeeKnockRequests)
+            .topBanner(disappearingMessagesBanner, isVisible: context.viewState.shouldShowDisappearingMessagesBanner)
             .safeAreaInset(edge: .top) {
                 // When VoiceOver is enabled, the table view isn't reversed and the scroll gestures
                 // don't trigger meaning the banner never hides itself and so the .overlay layout
@@ -87,6 +88,22 @@ struct RoomScreen: View {
                                 onViewAll: onViewAllKnockRequests,
                                 mediaProvider: context.mediaProvider)
             .padding(.top, 16)
+    }
+    
+    private var disappearingMessagesBanner: some View {
+        HStack(spacing: 8) {
+            CompoundIcon(\.info)
+                .foregroundStyle(.compound.textPrimary)
+            Text(context.viewState.disappearingMessagesBannerText ?? "")
+                .font(.compound.bodySM)
+                .foregroundStyle(.compound.textPrimary)
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .background(Color.compound.bgSubtleSecondary)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.top, 16)
+        .padding(.horizontal, 16)
     }
     
     private func dismissKnockRequestsBanner() {

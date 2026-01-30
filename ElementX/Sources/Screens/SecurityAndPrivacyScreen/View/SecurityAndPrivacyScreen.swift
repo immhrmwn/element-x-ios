@@ -34,7 +34,11 @@ struct SecurityAndPrivacyScreen: View {
                 if context.viewState.canEditHistoryVisibility {
                     historySection
                 }
+                // if context.viewState.canEditRetention {
+                //     disappearingMessagesSection
+                // }
             }
+            disappearingMessagesSection
         }
         .compoundList()
         .navigationBarTitleDisplayMode(.inline)
@@ -154,6 +158,24 @@ struct SecurityAndPrivacyScreen: View {
                 .compoundListSectionHeader()
         } footer: {
             Text(context.viewState.strings.historySectionFooterString)
+                .compoundListSectionFooter()
+        }
+    }
+    
+    private var disappearingMessagesSection: some View {
+        Section {
+            ForEach(DisappearingMessagesOption.allCases, id: \.self) { option in
+                ListRow(label: .plain(title: option.title,
+                                      description: option.description),
+                        kind: .selection(isSelected: context.desiredSettings.disappearingMessages == option) {
+                            context.desiredSettings.disappearingMessages = option
+                        })
+            }
+        } header: {
+            Text(UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_section_header"))
+                .compoundListSectionHeader()
+        } footer: {
+            Text(UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_section_footer"))
                 .compoundListSectionFooter()
         }
     }

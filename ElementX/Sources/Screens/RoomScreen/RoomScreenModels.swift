@@ -45,6 +45,11 @@ struct RoomScreenViewState: BindableState {
         !pinnedEventsBannerState.isEmpty && lastScrollDirection != .top
     }
     
+    var disappearingMessagesBannerText: String?
+    var shouldShowDisappearingMessagesBanner: Bool {
+        disappearingMessagesBannerText != nil
+    }
+    
     var canSendMessage = true
     
     /// Whether or not starting a call is supported.

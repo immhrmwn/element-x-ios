@@ -14,3 +14,26 @@
 "soft_logout_clear_data_submit" = "Clear all data";
 "soft_logout_clear_data_dialog_title" = "Clear data";
 "soft_logout_clear_data_dialog_content" = "Clear all data currently stored on this device?\nSign in again to access your account data and messages.";
+
+// MARK: - Disappearing messages
+
+"screen_security_and_privacy_disappearing_messages_section_header" = "Disappearing messages";
+"screen_security_and_privacy_disappearing_messages_section_footer" = "Messages will disappear for everyone in this room after the selected time.";
+"screen_security_and_privacy_disappearing_messages_off_title" = "Off";
+"screen_security_and_privacy_disappearing_messages_off_description" = "Messages won't disappear.";
+"screen_security_and_privacy_disappearing_messages_1_day_title" = "1 day";
+"screen_security_and_privacy_disappearing_messages_1_day_description" = "Messages disappear after 1 day.";
+"screen_security_and_privacy_disappearing_messages_7_days_title" = "7 days";
+"screen_security_and_privacy_disappearing_messages_7_days_description" = "Messages disappear after 7 days.";
+"screen_security_and_privacy_disappearing_messages_30_days_title" = "30 days";
+"screen_security_and_privacy_disappearing_messages_30_days_description" = "Messages disappear after 30 days.";
+
+// MARK: - Room disappearing messages banner
+
+"room_disappearing_messages_banner_message" = "Disappearing messages are on. Messages are hidden after %1$@ on this device.";
+"room_disappearing_messages_duration_1_day" = "1 day";
+"room_disappearing_messages_duration_7_days" = "7 days";
+"room_disappearing_messages_duration_30_days" = "30 days";
+"room_disappearing_messages_duration_custom" = "a while";
+
+"room_list_no_messages" = "Mulai obrolan";

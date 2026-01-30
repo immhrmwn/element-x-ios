@@ -55,6 +55,11 @@ final class AppSettings {
         case elementCallBaseURLOverride
         
         // Feature flags
+        case roomRetentionPolicies
+        case roomRetentionDeletedEventIDs
+        case roomRetentionDeletedBeforeTimestamps
+        case roomRetentionStartTimestamps
+
         case publicSearchEnabled
         case fuzzyRoomListSearchEnabled
         case lowPriorityFilterEnabled
@@ -422,6 +427,68 @@ final class AppSettings {
     
     @UserPreference(key: UserDefaultsKeys.developerOptionsEnabled, defaultValue: isDevelopmentBuild, storageType: .userDefaults(store))
     var developerOptionsEnabled
+
+    // MARK: - Disappearing messages
+    
+    @UserPreference(key: UserDefaultsKeys.roomRetentionPolicies, defaultValue: [:], storageType: .userDefaults(store))
+    var roomRetentionPolicies: [String: RoomRetentionPolicy]
+    
+    @UserPreference(key: UserDefaultsKeys.roomRetentionDeletedEventIDs, defaultValue: [:], storageType: .userDefaults(store))
+    var roomRetentionDeletedEventIDs: [String: Set<String>]
+
+    @UserPreference(key: UserDefaultsKeys.roomRetentionDeletedBeforeTimestamps, defaultValue: [:], storageType: .userDefaults(store))
+    var roomRetentionDeletedBeforeTimestamps: [String: TimeInterval]
+    
+    @UserPreference(key: UserDefaultsKeys.roomRetentionStartTimestamps, defaultValue: [:], storageType: .userDefaults(store))
+    var roomRetentionStartTimestamps: [String: TimeInterval]
+
+    func roomRetentionPolicy(for roomID: String) -> RoomRetentionPolicy? {
+        roomRetentionPolicies[roomID]
+    }
+    
+    func setRoomRetentionPolicy(_ policy: RoomRetentionPolicy?, for roomID: String) {
+        if let policy {
+            roomRetentionPolicies[roomID] = policy
+        } else {
+            roomRetentionPolicies.removeValue(forKey: roomID)
+        }
+    }
+
+    func roomRetentionDeletedEventIDs(for roomID: String) -> Set<String> {
+        roomRetentionDeletedEventIDs[roomID] ?? []
+    }
+
+    func setRoomRetentionDeletedEventIDs(_ eventIDs: Set<String>, for roomID: String) {
+        if eventIDs.isEmpty {
+            roomRetentionDeletedEventIDs.removeValue(forKey: roomID)
+        } else {
+            roomRetentionDeletedEventIDs[roomID] = eventIDs
+        }
+    }
+
+    func roomRetentionDeletedBeforeTimestamp(for roomID: String) -> TimeInterval? {
+        roomRetentionDeletedBeforeTimestamps[roomID]
+    }
+    
+    func setRoomRetentionDeletedBeforeTimestamp(_ timestamp: TimeInterval?, for roomID: String) {
+        if let timestamp {
+            roomRetentionDeletedBeforeTimestamps[roomID] = timestamp
+        } else {
+            roomRetentionDeletedBeforeTimestamps.removeValue(forKey: roomID)
+        }
+    }
+    
+    func roomRetentionStartTimestamp(for roomID: String) -> TimeInterval? {
+        roomRetentionStartTimestamps[roomID]
+    }
+    
+    func setRoomRetentionStartTimestamp(_ timestamp: TimeInterval?, for roomID: String) {
+        if let timestamp {
+            roomRetentionStartTimestamps[roomID] = timestamp
+        } else {
+            roomRetentionStartTimestamps.removeValue(forKey: roomID)
+        }
+    }
 }
 
 extension AppSettings: CommonSettingsProtocol { }

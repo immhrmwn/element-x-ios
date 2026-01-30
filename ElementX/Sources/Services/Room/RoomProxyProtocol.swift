@@ -145,6 +145,7 @@ protocol JoinedRoomProxyProtocol: RoomProxyProtocol {
     
     func updateJoinRule(_ rule: JoinRule) async -> Result<Void, RoomProxyError>
     func updateHistoryVisibility(_ visibility: RoomHistoryVisibility) async -> Result<Void, RoomProxyError>
+    func updateRoomRetentionPolicy(_ policy: RoomRetentionPolicy?) async -> Result<Void, RoomProxyError>
     
     func isVisibleInRoomDirectory() async -> Result<Bool, RoomProxyError>
     func updateRoomDirectoryVisibility(_ visibility: RoomVisibility) async -> Result<Void, RoomProxyError>

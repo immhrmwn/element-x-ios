@@ -75,6 +75,7 @@ class RoomScreenViewModel: RoomScreenViewModelType, RoomScreenViewModelProtocol 
                    mediaProvider: userSession.mediaProvider)
         
         updateRoomInfo(roomProxy.infoPublisher.value)
+        updateDisappearingMessagesBanner()
         setupSubscriptions(ongoingCallRoomIDPublisher: ongoingCallRoomIDPublisher)
         
         Task {
@@ -159,6 +160,14 @@ class RoomScreenViewModel: RoomScreenViewModelType, RoomScreenViewModelProtocol 
             .weakAssign(to: \.state.isKnockingEnabled, on: self)
             .store(in: &cancellables)
                 
+        Publishers.CombineLatest(appSettings.$roomRetentionPolicies,
+                                 appSettings.$roomRetentionStartTimestamps)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _, _ in
+                self?.updateDisappearingMessagesBanner()
+            }
+            .store(in: &cancellables)
+        
         roomProxy.infoPublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] roomInfo in
@@ -344,6 +353,28 @@ class RoomScreenViewModel: RoomScreenViewModelType, RoomScreenViewModelProtocol 
         }
     }
     
+    private func updateDisappearingMessagesBanner() {
+        guard let policy = appSettings.roomRetentionPolicy(for: roomProxy.id) else {
+            state.disappearingMessagesBannerText = nil
+            return
+        }
+        
+        let durationText: String = switch policy.maxLifetimeSeconds {
+        case 24 * 60 * 60:
+            UntranslatedL10n.tr("Untranslated", "room_disappearing_messages_duration_1_day")
+        case 7 * 24 * 60 * 60:
+            UntranslatedL10n.tr("Untranslated", "room_disappearing_messages_duration_7_days")
+        case 30 * 24 * 60 * 60:
+            UntranslatedL10n.tr("Untranslated", "room_disappearing_messages_duration_30_days")
+        default:
+            UntranslatedL10n.tr("Untranslated", "room_disappearing_messages_duration_custom")
+        }
+        
+        state.disappearingMessagesBannerText = UntranslatedL10n.tr("Untranslated",
+                                                                   "room_disappearing_messages_banner_message",
+                                                                   durationText)
+    }
+
     private func setupPinnedEventsTimelineItemProviderIfNeeded() {
         guard pinnedEventsTimelineItemProvider == nil else {
             return

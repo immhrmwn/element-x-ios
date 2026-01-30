@@ -32,10 +32,12 @@ class SecurityAndPrivacyScreenViewModel: SecurityAndPrivacyScreenViewModelType, 
         self.userIndicatorController = userIndicatorController
         self.appSettings = appSettings
         
+        let retentionOption = DisappearingMessagesOption(policy: appSettings.roomRetentionPolicy(for: roomProxy.id))
         super.init(initialViewState: SecurityAndPrivacyScreenViewState(serverName: clientProxy.userIDServerName ?? "",
                                                                        accessType: roomProxy.infoPublisher.value.joinRule.toSecurityAndPrivacyRoomAccessType,
                                                                        isEncryptionEnabled: roomProxy.infoPublisher.value.isEncrypted,
                                                                        historyVisibility: roomProxy.infoPublisher.value.historyVisibility.toSecurityAndPrivacyHistoryVisibility,
+                                                                       disappearingMessages: retentionOption,
                                                                        isSpace: roomProxy.infoPublisher.value.isSpace,
                                                                        isKnockingEnabled: appSettings.knockingEnabled,
                                                                        isSpaceSettingsEnabled: appSettings.spaceSettingsEnabled,
@@ -160,11 +162,13 @@ class SecurityAndPrivacyScreenViewModel: SecurityAndPrivacyScreenViewModelType, 
     }
     
     private func setupPermissions(powerLevels: RoomPowerLevelsProxyProtocol) {
-        state.canEditAddress = powerLevels.canOwnUser(sendStateEvent: .roomCanonicalAlias)
-        state.canEditJoinRule = powerLevels.canOwnUser(sendStateEvent: .roomJoinRules)
-        state.canEditHistoryVisibility = powerLevels.canOwnUser(sendStateEvent: .roomHistoryVisibility)
-        state.canEnableEncryption = powerLevels.canOwnUser(sendStateEvent: .roomEncryption)
-    }
+            state.canEditAddress = powerLevels.canOwnUser(sendStateEvent: .roomCanonicalAlias)
+            state.canEditJoinRule = powerLevels.canOwnUser(sendStateEvent: .roomJoinRules)
+            state.canEditHistoryVisibility = powerLevels.canOwnUser(sendStateEvent: .roomHistoryVisibility)
+            state.canEnableEncryption = powerLevels.canOwnUser(sendStateEvent: .roomEncryption)
+            // Retention isn't exposed in StateEventType yet; use history visibility permission as proxy.
+            state.canEditRetention = state.canEditHistoryVisibility
+        }
     
     private func setupRoomDirectoryVisibility() {
         Task {
@@ -208,6 +212,16 @@ class SecurityAndPrivacyScreenViewModel: SecurityAndPrivacyScreenViewModelType, 
             switch await roomProxy.updateHistoryVisibility(state.bindings.desiredSettings.historyVisibility.toRoomHistoryVisibility) {
             case .success:
                 state.currentSettings.historyVisibility = state.bindings.desiredSettings.historyVisibility
+            case .failure:
+                userIndicatorController.submitIndicator(.init(title: L10n.errorUnknown))
+                hasFailures = true
+            }
+        }
+        
+        if state.currentSettings.disappearingMessages != state.bindings.desiredSettings.disappearingMessages {
+            switch await roomProxy.updateRoomRetentionPolicy(state.bindings.desiredSettings.disappearingMessages.policy) {
+            case .success:
+                state.currentSettings.disappearingMessages = state.bindings.desiredSettings.disappearingMessages
             case .failure:
                 userIndicatorController.submitIndicator(.init(title: L10n.errorUnknown))
                 hasFailures = true

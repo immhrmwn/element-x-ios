@@ -47,7 +47,8 @@ class RoomSummaryProvider: RoomSummaryProviderProtocol {
     
     private var rooms: [RoomSummary] = [] {
         didSet {
-            roomListSubject.send(rooms)
+            // roomListSubject.send(rooms)
+            publishRooms()
         }
     }
     
@@ -80,6 +81,7 @@ class RoomSummaryProvider: RoomSummaryProviderProtocol {
         setupVisibleRangeObservers()
         
         setupNotificationSettingsSubscription()
+        setupRetentionSubscription()
     }
     
     func setRoomList(_ roomList: RoomList) {
@@ -329,6 +331,78 @@ class RoomSummaryProvider: RoomSummaryProviderProtocol {
                            isMarkedUnread: roomInfo.isMarkedUnread,
                            isFavourite: roomInfo.isFavourite,
                            isTombstoned: roomInfo.successorRoom != nil)
+    }
+
+    
+    private func publishRooms() {
+        roomListSubject.send(applyRetentionToSummaries(rooms))
+    }
+    
+    private func setupRetentionSubscription() {
+        Publishers.CombineLatest3(appSettings.$roomRetentionPolicies,
+                                  appSettings.$roomRetentionDeletedBeforeTimestamps,
+                                  appSettings.$roomRetentionStartTimestamps)
+            .receive(on: serialDispatchQueue)
+            .sink { [weak self] _, _, _ in
+                self?.publishRooms()
+            }
+            .store(in: &cancellables)
+    }
+    
+    private func applyRetentionToSummaries(_ summaries: [RoomSummary]) -> [RoomSummary] {
+        summaries.map { summary in
+            guard shouldHideLastMessage(roomID: summary.id, lastMessageDate: summary.lastMessageDate) else {
+                return summary
+            }
+            let noMessagesText = AttributedString(UntranslatedL10n.tr("Untranslated", "room_list_no_messages"))
+            return RoomSummary(room: summary.room,
+                               id: summary.id,
+                               joinRequestType: summary.joinRequestType,
+                               name: summary.name,
+                               isDirect: summary.isDirect,
+                               isSpace: summary.isSpace,
+                               avatarURL: summary.avatarURL,
+                               heroes: summary.heroes,
+                               activeMembersCount: summary.activeMembersCount,
+                            //    lastMessage: nil,
+                               lastMessage: noMessagesText,
+                               lastMessageDate: nil,
+                               lastMessageState: nil,
+                               unreadMessagesCount: summary.unreadMessagesCount,
+                               unreadMentionsCount: summary.unreadMentionsCount,
+                               unreadNotificationsCount: summary.unreadNotificationsCount,
+                               notificationMode: summary.notificationMode,
+                               canonicalAlias: summary.canonicalAlias,
+                               alternativeAliases: summary.alternativeAliases,
+                               hasOngoingCall: summary.hasOngoingCall,
+                               isMarkedUnread: summary.isMarkedUnread,
+                               isFavourite: summary.isFavourite,
+                               isTombstoned: summary.isTombstoned)
+        }
+    }
+    
+    private func shouldHideLastMessage(roomID: String, lastMessageDate: Date?) -> Bool {
+        guard let lastMessageDate else { return false }
+        
+        let messageTimestamp = lastMessageDate.timeIntervalSince1970
+        let retentionStartTimestamp = appSettings.roomRetentionStartTimestamp(for: roomID)
+        let deletedBeforeTimestamp = appSettings.roomRetentionDeletedBeforeTimestamp(for: roomID)
+        
+        if let retentionStartTimestamp, messageTimestamp < retentionStartTimestamp {
+            return false
+        }
+        
+        if let deletedBeforeTimestamp, messageTimestamp < deletedBeforeTimestamp {
+            return true
+        }
+        
+        if let policy = appSettings.roomRetentionPolicy(for: roomID),
+           let retentionStartTimestamp {
+            let cutoff = Date().timeIntervalSince1970 - TimeInterval(policy.maxLifetimeSeconds)
+            return messageTimestamp >= retentionStartTimestamp && messageTimestamp < cutoff
+        }
+        
+        return false
     }
     
     private func buildDiff(from diff: RoomListEntriesUpdate, on rooms: [RoomSummary]) -> CollectionDifference<RoomSummary>? {

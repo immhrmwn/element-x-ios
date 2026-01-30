@@ -721,6 +721,25 @@
 "screen_security_and_privacy_room_history_anyone_option_title" = "Anyone (history is public)";
 "screen_security_and_privacy_room_history_section_footer" = "Changes won't affect past messages, only new ones. %1$@";
 "screen_security_and_privacy_room_history_section_header" = "Siapa yang bisa membaca riwayat";
+
+"screen_security_and_privacy_disappearing_messages_section_header" = "Pesan Menghilang";
+"screen_security_and_privacy_disappearing_messages_section_footer" = "Pesan akan hilang setelah periode waktu yang dipilih.";
+
+"disappearing_messages_option_off_title" = "Mati";
+"disappearing_messages_option_off_description" = "Pesan tidak akan hilang.";
+
+"disappearing_messages_option_1h_title" = "1 Jam";
+"disappearing_messages_option_1h_description" = "Pesan akan hilang setelah 1 jam.";
+
+"disappearing_messages_option_1d_title" = "1 Hari";
+"disappearing_messages_option_1d_description" = "Pesan akan hilang setelah 1 hari.";
+
+"disappearing_messages_option_1w_title" = "1 Minggu";
+"disappearing_messages_option_1w_description" = "Pesan akan hilang setelah 1 minggu.";
+
+"disappearing_messages_option_1m_title" = "1 Bulan";
+"disappearing_messages_option_1m_description" = "Pesan akan hilang setelah 1 bulan.";
+
 "screen_security_and_privacy_room_history_since_invite_option_title" = "Hanya anggota sejak mereka diundang";
 "screen_security_and_privacy_room_history_since_selecting_option_title" = "Hanya anggota sejak memilih opsi ini";
 "screen_security_and_privacy_room_publishing_section_footer" = "Alamat ruangan adalah cara untuk menemukan dan mengakses ruangan. Ini juga memastikan Anda dapat dengan mudah berbagi ruangan dengan orang lain. Anda dapat memilih untuk menerbitkan ruangan Anda di direktori ruangan publik homeserver Anda.";

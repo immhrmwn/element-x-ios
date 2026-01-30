@@ -30,6 +30,7 @@ struct SecurityAndPrivacyScreenViewState: BindableState {
     var canEditJoinRule = false
     var canEnableEncryption = false
     var canEditHistoryVisibility = false
+    var canEditRetention = false
     
     /// The union of joined parent spaces and the joined spaces in the current access type
     var selectableJoinedSpaces: [SpaceServiceRoom] = []
@@ -158,6 +159,7 @@ struct SecurityAndPrivacyScreenViewState: BindableState {
          accessType: SecurityAndPrivacyRoomAccessType,
          isEncryptionEnabled: Bool,
          historyVisibility: SecurityAndPrivacyHistoryVisibility,
+         disappearingMessages: DisappearingMessagesOption,
          isSpace: Bool,
          isKnockingEnabled: Bool,
          isSpaceSettingsEnabled: Bool,
@@ -169,7 +171,8 @@ struct SecurityAndPrivacyScreenViewState: BindableState {
         
         let settings = SecurityAndPrivacySettings(accessType: accessType,
                                                   isEncryptionEnabled: isEncryptionEnabled,
-                                                  historyVisibility: historyVisibility)
+                                                  historyVisibility: historyVisibility,
+                                                  disappearingMessages: disappearingMessages)
         currentSettings = settings
         bindings = SecurityAndPrivacyScreenViewStateBindings(desiredSettings: settings)
         strings = SecurityAndPrivacyScreenStrings(historySharingDetailsURL: historySharingDetailsURL)
@@ -185,7 +188,76 @@ struct SecurityAndPrivacySettings: Equatable {
     var accessType: SecurityAndPrivacyRoomAccessType
     var isEncryptionEnabled: Bool
     var historyVisibility: SecurityAndPrivacyHistoryVisibility
+    var disappearingMessages: DisappearingMessagesOption
     var isVisibileInRoomDirectory: Bool?
+}
+
+enum DisappearingMessagesOption: Int, CaseIterable, Comparable, Codable {
+    case off = 0
+    case oneDay = 1
+    case sevenDays = 7
+    case thirtyDays = 30
+    
+    static func < (lhs: DisappearingMessagesOption, rhs: DisappearingMessagesOption) -> Bool {
+        lhs.rawValue < rhs.rawValue
+    }
+    
+    var policy: RoomRetentionPolicy? {
+        switch self {
+        case .off:
+            return nil
+        case .oneDay:
+            return RoomRetentionPolicy(maxLifetimeSeconds: 24 * 60 * 60)
+        case .sevenDays:
+            return RoomRetentionPolicy(maxLifetimeSeconds: 7 * 24 * 60 * 60)
+        case .thirtyDays:
+            return RoomRetentionPolicy(maxLifetimeSeconds: 30 * 24 * 60 * 60)
+        }
+    }
+    
+    init(policy: RoomRetentionPolicy?) {
+        guard let policy else {
+            self = .off
+            return
+        }
+        
+        switch policy.maxLifetimeSeconds {
+        case 24 * 60 * 60:
+            self = .oneDay
+        case 7 * 24 * 60 * 60:
+            self = .sevenDays
+        case 30 * 24 * 60 * 60:
+            self = .thirtyDays
+        default:
+            self = .off
+        }
+    }
+    
+    var title: String {
+        switch self {
+        case .off:
+            return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_off_title")
+        case .oneDay:
+            return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_1_day_title")
+        case .sevenDays:
+            return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_7_days_title")
+        case .thirtyDays:
+            return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_30_days_title")
+        }
+    }
+    
+    var description: String {
+        switch self {
+        case .off:
+            return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_off_description")
+        case .oneDay:
+            return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_1_day_description")
+        case .sevenDays:
+            return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_7_days_description")
+        case .thirtyDays:
+            return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_30_days_description")
+        }
+    }
 }
 
 enum SecurityAndPrivacyRoomAccessType: Equatable {

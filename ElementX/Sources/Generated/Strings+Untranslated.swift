@@ -10,6 +10,40 @@ import Foundation
 // swiftlint:disable explicit_type_interface function_parameter_count identifier_name line_length
 // swiftlint:disable nesting type_body_length type_name vertical_whitespace_opening_braces
 internal enum UntranslatedL10n {
+  /// Disappearing messages are on. Messages are hidden after %1$@ on this device.
+  internal static func roomDisappearingMessagesBannerMessage(_ p1: Any) -> String {
+    return UntranslatedL10n.tr("Untranslated", "room_disappearing_messages_banner_message", String(describing: p1))
+  }
+  /// 1 day
+  internal static var roomDisappearingMessagesDuration1Day: String { return UntranslatedL10n.tr("Untranslated", "room_disappearing_messages_duration_1_day") }
+  /// 30 days
+  internal static var roomDisappearingMessagesDuration30Days: String { return UntranslatedL10n.tr("Untranslated", "room_disappearing_messages_duration_30_days") }
+  /// 7 days
+  internal static var roomDisappearingMessagesDuration7Days: String { return UntranslatedL10n.tr("Untranslated", "room_disappearing_messages_duration_7_days") }
+  /// a while
+  internal static var roomDisappearingMessagesDurationCustom: String { return UntranslatedL10n.tr("Untranslated", "room_disappearing_messages_duration_custom") }
+  /// Mulai obrolan
+  internal static var roomListNoMessages: String { return UntranslatedL10n.tr("Untranslated", "room_list_no_messages") }
+  /// Messages disappear after 1 day.
+  internal static var screenSecurityAndPrivacyDisappearingMessages1DayDescription: String { return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_1_day_description") }
+  /// 1 day
+  internal static var screenSecurityAndPrivacyDisappearingMessages1DayTitle: String { return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_1_day_title") }
+  /// Messages disappear after 30 days.
+  internal static var screenSecurityAndPrivacyDisappearingMessages30DaysDescription: String { return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_30_days_description") }
+  /// 30 days
+  internal static var screenSecurityAndPrivacyDisappearingMessages30DaysTitle: String { return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_30_days_title") }
+  /// Messages disappear after 7 days.
+  internal static var screenSecurityAndPrivacyDisappearingMessages7DaysDescription: String { return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_7_days_description") }
+  /// 7 days
+  internal static var screenSecurityAndPrivacyDisappearingMessages7DaysTitle: String { return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_7_days_title") }
+  /// Messages won't disappear.
+  internal static var screenSecurityAndPrivacyDisappearingMessagesOffDescription: String { return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_off_description") }
+  /// Off
+  internal static var screenSecurityAndPrivacyDisappearingMessagesOffTitle: String { return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_off_title") }
+  /// Messages will disappear for everyone in this room after the selected time.
+  internal static var screenSecurityAndPrivacyDisappearingMessagesSectionFooter: String { return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_section_footer") }
+  /// Disappearing messages
+  internal static var screenSecurityAndPrivacyDisappearingMessagesSectionHeader: String { return UntranslatedL10n.tr("Untranslated", "screen_security_and_privacy_disappearing_messages_section_header") }
   /// Clear all data currently stored on this device?
   /// Sign in again to access your account data and messages.
   internal static var softLogoutClearDataDialogContent: String { return UntranslatedL10n.tr("Untranslated", "soft_logout_clear_data_dialog_content") }

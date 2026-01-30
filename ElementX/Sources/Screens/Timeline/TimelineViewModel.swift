@@ -43,6 +43,7 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
     }
     
     private var currentUserProxy: RoomMemberProxyProtocol?
+    private var roomRetentionPolicy: RoomRetentionPolicy?
     
     private var paginateBackwardsTask: Task<Void, Never>?
     private var paginateForwardsTask: Task<Void, Never>?
@@ -69,6 +70,7 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
         self.appMediator = appMediator
         self.emojiProvider = emojiProvider
         self.timelineControllerFactory = timelineControllerFactory
+        roomRetentionPolicy = appSettings.roomRetentionPolicy(for: roomProxy.id)
         
         let voiceMessageRecorder = VoiceMessageRecorder(audioRecorder: AudioRecorder(), mediaPlayerProvider: mediaPlayerProvider)
         
@@ -522,6 +524,8 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
     }
     
     private func setupAppSettingsSubscriptions() {
+        let roomID = roomProxy.id
+        
         appSettings.$sharePresence
             .weakAssign(to: \.state.showReadReceipts, on: self)
             .store(in: &cancellables)
@@ -552,6 +556,17 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
             }
             .receive(on: DispatchQueue.main)
             .weakAssign(to: \.state.hideTimelineMedia, on: self)
+            .store(in: &cancellables)
+        
+        appSettings.$roomRetentionPolicies
+            .map { $0[roomID] }
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] policy in
+                guard let self else { return }
+                roomRetentionPolicy = policy
+                buildTimelineViews(timelineItems: timelineController.timelineItems)
+            }
             .store(in: &cancellables)
     }
 
@@ -776,7 +791,9 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
     private func buildTimelineViews(timelineItems: [RoomTimelineItemProtocol], isSwitchingTimelines: Bool = false) {
         var timelineItemsDictionary = OrderedDictionary<TimelineItemIdentifier.UniqueID, RoomTimelineItemViewState>()
         
-        timelineItems.filter { $0 is RedactedRoomTimelineItem }.forEach { timelineItem in
+        let filteredItems = applyRoomRetention(to: timelineItems)
+        
+        filteredItems.filter { $0 is RedactedRoomTimelineItem }.forEach { timelineItem in
             // Stops the audio player when a voice message is redacted.
             guard let playerState = mediaPlayerProvider.playerState(for: .timelineItemIdentifier(timelineItem.id)) else {
                 return
@@ -788,7 +805,7 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
             }
         }
 
-        let itemsGroupedByTimelineDisplayStyle = timelineItems.chunked { current, next in
+        let itemsGroupedByTimelineDisplayStyle = filteredItems.chunked { current, next in
             canGroupItem(timelineItem: current, with: next)
         }
         
@@ -824,6 +841,69 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
         }
         
         state.timelineState.itemsDictionary = timelineItemsDictionary
+    }
+    
+    private func applyRoomRetention(to timelineItems: [RoomTimelineItemProtocol]) -> [RoomTimelineItemProtocol] {
+        var deletedEventIDs = appSettings.roomRetentionDeletedEventIDs(for: roomProxy.id)
+        var deletedBeforeTimestamp = appSettings.roomRetentionDeletedBeforeTimestamp(for: roomProxy.id)
+        let retentionStartTimestamp = appSettings.roomRetentionStartTimestamp(for: roomProxy.id)
+
+        if let policy = roomRetentionPolicy, policy.maxLifetimeSeconds > 0 {
+            let cutoffDate = Date().addingTimeInterval(-TimeInterval(policy.maxLifetimeSeconds))
+            let cutoffTime = cutoffDate.timeIntervalSince1970
+
+            for item in timelineItems {
+                guard let messageItem = item as? EventBasedMessageTimelineItemProtocol else {
+                    continue
+                }
+                if let retentionStartTimestamp,
+                   messageItem.timestamp.timeIntervalSince1970 < retentionStartTimestamp {
+                    continue
+                }
+                guard messageItem.timestamp < cutoffDate else {
+                    continue
+                }
+                guard let eventID = messageItem.id.eventID else {
+                    continue
+                }
+                
+                deletedEventIDs.insert(eventID)
+            }
+
+            if let retentionStartTimestamp {
+                if let existingTimestamp = deletedBeforeTimestamp {
+                    deletedBeforeTimestamp = max(existingTimestamp, retentionStartTimestamp, cutoffTime)
+                } else {
+                    deletedBeforeTimestamp = max(retentionStartTimestamp, cutoffTime)
+                }
+            }
+        }
+        
+        if deletedEventIDs != appSettings.roomRetentionDeletedEventIDs(for: roomProxy.id) {
+            appSettings.setRoomRetentionDeletedEventIDs(deletedEventIDs, for: roomProxy.id)
+        }
+        if deletedBeforeTimestamp != appSettings.roomRetentionDeletedBeforeTimestamp(for: roomProxy.id) {
+            appSettings.setRoomRetentionDeletedBeforeTimestamp(deletedBeforeTimestamp, for: roomProxy.id)
+        }
+        
+        guard !deletedEventIDs.isEmpty || deletedBeforeTimestamp != nil else {
+            return timelineItems
+        }
+        
+        return timelineItems.filter { item in
+            if let deletedBeforeTimestamp,
+               let retentionStartTimestamp,
+               let eventItem = item as? EventBasedTimelineItemProtocol,
+               eventItem.timestamp.timeIntervalSince1970 >= retentionStartTimestamp,
+               eventItem.timestamp.timeIntervalSince1970 < deletedBeforeTimestamp {
+                return false
+            }
+            
+            guard let eventID = item.id.eventID else {
+                return true
+            }
+            return !deletedEventIDs.contains(eventID)
+        }
     }
 
     private func updateViewState(item: RoomTimelineItemProtocol, groupStyle: TimelineGroupStyle) -> RoomTimelineItemViewState {

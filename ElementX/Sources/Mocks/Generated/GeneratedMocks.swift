@@ -8366,6 +8366,76 @@ class JoinedRoomProxyMock: JoinedRoomProxyProtocol, @unchecked Sendable {
             return updateHistoryVisibilityReturnValue
         }
     }
+    //MARK: - updateRoomRetentionPolicy
+
+    var updateRoomRetentionPolicyUnderlyingCallsCount = 0
+    var updateRoomRetentionPolicyCallsCount: Int {
+        get {
+            if Thread.isMainThread {
+                return updateRoomRetentionPolicyUnderlyingCallsCount
+            } else {
+                var returnValue: Int? = nil
+                DispatchQueue.main.sync {
+                    returnValue = updateRoomRetentionPolicyUnderlyingCallsCount
+                }
+
+                return returnValue!
+            }
+        }
+        set {
+            if Thread.isMainThread {
+                updateRoomRetentionPolicyUnderlyingCallsCount = newValue
+            } else {
+                DispatchQueue.main.sync {
+                    updateRoomRetentionPolicyUnderlyingCallsCount = newValue
+                }
+            }
+        }
+    }
+    var updateRoomRetentionPolicyCalled: Bool {
+        return updateRoomRetentionPolicyCallsCount > 0
+    }
+    var updateRoomRetentionPolicyReceivedPolicy: RoomRetentionPolicy?
+    var updateRoomRetentionPolicyReceivedInvocations: [RoomRetentionPolicy?] = []
+
+    var updateRoomRetentionPolicyUnderlyingReturnValue: Result<Void, RoomProxyError>!
+    var updateRoomRetentionPolicyReturnValue: Result<Void, RoomProxyError>! {
+        get {
+            if Thread.isMainThread {
+                return updateRoomRetentionPolicyUnderlyingReturnValue
+            } else {
+                var returnValue: Result<Void, RoomProxyError>? = nil
+                DispatchQueue.main.sync {
+                    returnValue = updateRoomRetentionPolicyUnderlyingReturnValue
+                }
+
+                return returnValue!
+            }
+        }
+        set {
+            if Thread.isMainThread {
+                updateRoomRetentionPolicyUnderlyingReturnValue = newValue
+            } else {
+                DispatchQueue.main.sync {
+                    updateRoomRetentionPolicyUnderlyingReturnValue = newValue
+                }
+            }
+        }
+    }
+    var updateRoomRetentionPolicyClosure: ((RoomRetentionPolicy?) async -> Result<Void, RoomProxyError>)?
+
+    func updateRoomRetentionPolicy(_ policy: RoomRetentionPolicy?) async -> Result<Void, RoomProxyError> {
+        updateRoomRetentionPolicyCallsCount += 1
+        updateRoomRetentionPolicyReceivedPolicy = policy
+        DispatchQueue.main.async {
+            self.updateRoomRetentionPolicyReceivedInvocations.append(policy)
+        }
+        if let updateRoomRetentionPolicyClosure = updateRoomRetentionPolicyClosure {
+            return await updateRoomRetentionPolicyClosure(policy)
+        } else {
+            return updateRoomRetentionPolicyReturnValue
+        }
+    }
     //MARK: - isVisibleInRoomDirectory
 
     var isVisibleInRoomDirectoryUnderlyingCallsCount = 0

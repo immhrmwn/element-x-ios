@@ -83,6 +83,7 @@ extension JoinedRoomProxyMock {
         flagAsUnreadReturnValue = .success(())
         markAsReadReceiptTypeReturnValue = .success(())
         flagAsFavouriteReturnValue = .success(())
+        updateRoomRetentionPolicyReturnValue = .success(())
         
         applyPowerLevelChangesReturnValue = .success(())
         resetPowerLevelsReturnValue = .success(())

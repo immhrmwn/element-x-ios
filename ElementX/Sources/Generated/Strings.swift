@@ -2924,6 +2924,10 @@ internal enum L10n {
   internal static func screenSecurityAndPrivacyAskToJoinSingleSpaceMembersOptionDescription(_ p1: Any) -> String {
     return L10n.tr("Localizable", "screen_security_and_privacy_ask_to_join_single_space_members_option_description", String(describing: p1))
   }
+  /// Pesan akan hilang setelah periode waktu yang dipilih.
+  internal static var screenSecurityAndPrivacyDisappearingMessagesSectionFooter: String { return L10n.tr("Localizable", "screen_security_and_privacy_disappearing_messages_section_footer") }
+  /// Pesan Menghilang
+  internal static var screenSecurityAndPrivacyDisappearingMessagesSectionHeader: String { return L10n.tr("Localizable", "screen_security_and_privacy_disappearing_messages_section_header") }
   /// Yes, enable encryption
   internal static var screenSecurityAndPrivacyEnableEncryptionAlertConfirmButtonTitle: String { return L10n.tr("Localizable", "screen_security_and_privacy_enable_encryption_alert_confirm_button_title") }
   /// Once enabled, encryption for a room cannot be disabled, Message history will only be visible for room members since they were invited or since they joined the room.
