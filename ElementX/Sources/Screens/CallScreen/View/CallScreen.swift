@@ -101,6 +101,9 @@ private struct CallView: UIViewRepresentable {
             }
             
             let configuration = WKWebViewConfiguration()
+            if #available(iOS 10.0, *) {
+                configuration.mediaTypesRequiringUserActionForPlayback = []
+            }
             
             let userContentController = WKUserContentController()
             CallScreenJavaScriptMessageName.allCases.forEach {

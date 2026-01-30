@@ -146,6 +146,11 @@ class ElementCallService: NSObject, ElementCallServiceProtocol, PKPushRegistryDe
             return
         }
         
+        // Only sync mute state with CallKit for incoming calls.
+        guard ongoingCallID.rtcNotificationID != nil else {
+            return
+        }
+        
         let transaction = CXTransaction(action: CXSetMutedCallAction(call: ongoingCallID.callKitID, muted: !enabled))
         callController.request(transaction) { error in
             if let error {

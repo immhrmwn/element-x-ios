@@ -6,6 +6,7 @@
 // Please see LICENSE files in the repository root for full details.
 //
 
+import AVFoundation
 import AVKit
 import CallKit
 import Combine
@@ -30,6 +31,8 @@ class CallScreenViewModel: CallScreenViewModelType, CallScreenViewModelProtocol 
     @CancellableTask
     private var timeoutTask: Task<Void, Never>?
         
+    private var currentMediaState = (audioEnabled: true, videoEnabled: true)
+    private var hasConfiguredCallAudioSession = false
     /// Designated initialiser
     /// - Parameters:
     ///   - elementCallService: service responsible for setting up CallKit
@@ -103,6 +106,7 @@ class CallScreenViewModel: CallScreenViewModelType, CallScreenViewModelProtocol 
                 case .callEnded:
                     actionsSubject.send(.dismiss)
                 case .mediaStateChanged(let audioEnabled, _):
+                    currentMediaState = (audioEnabled: audioEnabled, videoEnabled: currentMediaState.videoEnabled)
                     elementCallService.setAudioEnabled(audioEnabled, roomID: configuration.callRoomID)
                 }
             }
@@ -132,7 +136,12 @@ class CallScreenViewModel: CallScreenViewModelType, CallScreenViewModelProtocol 
         case .endCall:
             actionsSubject.send(.dismiss)
         case .mediaCapturePermissionGranted:
-            Task { await updateOutputsListOnWeb() }
+            // Task { await updateOutputsListOnWeb() }
+            Task {
+                await requestMediaPermissionsIfNeeded()
+                await updateOutputsListOnWeb()
+                await sendMediaStateToWidget()
+            }
         case .outputDeviceSelected(deviceID: let deviceID):
             handleOutputDeviceSelected(deviceID: deviceID)
         case .widgetAction(let message):
@@ -157,6 +166,7 @@ class CallScreenViewModel: CallScreenViewModelType, CallScreenViewModelProtocol 
            decodedMessage.hasLoaded {
             // This means that the call room was joined succesfully, we can stop the timeout task
             timeoutTask = nil
+            await sendMediaStateToWidget()
         }
         await widgetDriver.handleMessage(message)
     }
@@ -165,6 +175,7 @@ class CallScreenViewModel: CallScreenViewModelType, CallScreenViewModelProtocol 
         switch configuration.kind {
         case .genericCallLink(let url):
             state.url = url
+            Task { await requestMediaPermissionsIfNeeded() }
             // We need widget messaging to work before enabling CallKit, otherwise mute, hangup etc do nothing.
             
         case .roomCall(let roomProxy, _, let clientID, let elementCallBaseURL, let elementCallBaseURLOverride, let colorScheme):
@@ -210,6 +221,7 @@ class CallScreenViewModel: CallScreenViewModelType, CallScreenViewModelProtocol 
                 
                 await elementCallService.setupCallSession(roomID: roomProxy.id,
                                                           roomDisplayName: roomProxy.infoPublisher.value.displayName ?? roomProxy.id)
+                await self.requestMediaPermissionsIfNeeded()
             }
             
             timeoutTask = Task { [weak self] in
@@ -251,13 +263,84 @@ class CallScreenViewModel: CallScreenViewModelType, CallScreenViewModelProtocol 
     }
     
     private func setAudioEnabled(_ enabled: Bool) async {
+        currentMediaState = (audioEnabled: enabled, videoEnabled: currentMediaState.videoEnabled)
+        await sendMediaStateToWidget()
+    }
+
+    private func sendMediaStateToWidget() async {
         let message = ElementCallWidgetMessage(direction: .toWidget,
                                                action: .mediaState,
-                                               data: .init(audioEnabled: enabled),
+                                               data: .init(audioEnabled: currentMediaState.audioEnabled,
+                                                           videoEnabled: currentMediaState.videoEnabled),
                                                widgetId: widgetDriver.widgetID)
         await postMessageToWidget(message)
     }
     
+    private func requestMediaPermissionsIfNeeded() async {
+        let micAllowed = await requestMicrophonePermissionIfNeeded()
+        let cameraAllowed = await requestCameraPermissionIfNeeded()
+        
+        if !micAllowed {
+            state.bindings.alertInfo = .init(id: UUID(),
+                                             title: L10n.dialogPermissionMicrophone)
+        } else if !cameraAllowed {
+            state.bindings.alertInfo = .init(id: UUID(),
+                                             title: L10n.dialogPermissionCamera)
+        } else {
+            configureCallAudioSessionIfNeeded()
+            await sendMediaStateToWidget()
+        }
+    }
+
+    private func configureCallAudioSessionIfNeeded() {
+        guard !hasConfiguredCallAudioSession else { return }
+        hasConfiguredCallAudioSession = true
+        
+        let audioSession = AVAudioSession.sharedInstance()
+        do {
+            try audioSession.setCategory(.playAndRecord,
+                                         mode: .voiceChat,
+                                         options: [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker])
+            try audioSession.setActive(true, options: [])
+        } catch {
+            MXLog.error("Failed configuring call audio session: \(error)")
+        }
+    }
+    
+    private func requestMicrophonePermissionIfNeeded() async -> Bool {
+        switch AVAudioSession.sharedInstance().recordPermission {
+        case .granted:
+            return true
+        case .denied:
+            return false
+        case .undetermined:
+            return await withCheckedContinuation { continuation in
+                AVAudioSession.sharedInstance().requestRecordPermission { granted in
+                    continuation.resume(returning: granted)
+                }
+            }
+        @unknown default:
+            return false
+        }
+    }
+    
+    private func requestCameraPermissionIfNeeded() async -> Bool {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            return true
+        case .denied, .restricted:
+            return false
+        case .notDetermined:
+            return await withCheckedContinuation { continuation in
+                AVCaptureDevice.requestAccess(for: .video) { granted in
+                    continuation.resume(returning: granted)
+                }
+            }
+        @unknown default:
+            return false
+        }
+    }
+
     func hangup() async {
         let message = ElementCallWidgetMessage(direction: .fromWidget,
                                                action: .hangup,
