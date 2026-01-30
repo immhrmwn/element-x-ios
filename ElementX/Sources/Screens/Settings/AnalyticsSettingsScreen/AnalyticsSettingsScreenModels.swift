@@ -37,7 +37,8 @@ struct AnalyticsSettingsScreenStrings {
             linkString.bold()
             readTerms.replace(linkPlaceholder, with: linkString)
             
-            sectionFooter = content + "\n\n" + readTerms
+            sectionFooter = content
+            // sectionFooter = content + "\n\n" + readTerms
         } else {
             sectionFooter = content
         }

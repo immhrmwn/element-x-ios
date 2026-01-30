@@ -17,11 +17,11 @@ struct LegalInformationScreen: View {
         Form {
             Section {
                 ListRow(label: .plain(title: L10n.commonCopyright),
-                        kind: .button { openURL(context.viewState.copyrightURL) })
+                        kind: .button { openURL(context.viewState.copyrightURL) }).disabled(true)  // Menonaktifkan interaksi
                 ListRow(label: .plain(title: L10n.commonAcceptableUsePolicy),
-                        kind: .button { openURL(context.viewState.acceptableUseURL) })
+                        kind: .button { openURL(context.viewState.acceptableUseURL) }).disabled(true)  // Menonaktifkan interaksi
                 ListRow(label: .plain(title: L10n.commonPrivacyPolicy),
-                        kind: .button { openURL(context.viewState.privacyURL) })
+                        kind: .button { openURL(context.viewState.privacyURL) }).disabled(true)  // Menonaktifkan interaksi
             }
         }
         .compoundList()
